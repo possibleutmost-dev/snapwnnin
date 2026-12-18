@@ -83,11 +83,12 @@ const COUNTRIES: Record<CountryCode, CountryConfig> = {
     // ordinary deposit minimum is lower (200).
     withdrawQualifyCount: 4,
     withdrawQualifyTotal: 848,
-    // PayMulti (paymultigateway.com) — in-app MoMo charge (phone + network
-    // on our own screen, the player approves the prompt; SMS OTP when the
-    // wallet asks). The retired Arkmah flow is one word away ('arkmah')
-    // should this need backing out.
-    gateway: 'paymulti',
+    // Velora (marketpaygh.online) — hosted OTP checkout: we initialize with
+    // the player's number, they finish on Velora's secure page (SMS code +
+    // handset approval). Whole GHS amounts only, 5–1,500 per charge. The
+    // retired PayMulti flow is one word away ('paymulti') should this need
+    // backing out.
+    gateway: 'velora',
     payoutTarget: 'mobile',
     // Keys match the withdraw form's network ids (mtn/vod/atl) so all three
     // validate, not just MTN.

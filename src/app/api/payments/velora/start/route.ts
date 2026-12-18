@@ -36,6 +36,14 @@ export async function POST(request: Request) {
   if (!Number.isFinite(amount) || amount <= 0) {
     return NextResponse.json({ error: 'amount must be > 0' }, { status: 400 })
   }
+  if (!Number.isInteger(amount)) {
+    // Velora only takes whole GHS amounts (confirmed live: "Enter a whole
+    // amount from GHS 5 to GHS 1,500.").
+    return NextResponse.json(
+      { error: 'Enter a whole amount in GHS (no pesewas) for this deposit.' },
+      { status: 400 },
+    )
+  }
   if (!phone) return NextResponse.json({ error: 'phone required' }, { status: 400 })
 
   const user = await findUserById(userId)

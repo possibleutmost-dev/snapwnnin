@@ -430,6 +430,7 @@ function depositStartMessage(raw?: string): string {
     e.includes("service is busy") ||
     e.includes("wallet") ||
     e.includes("already pending") ||
+    e.includes("whole amount") ||
     e.includes("check the number") ||
     e.includes("network you picked") ||
     e.includes("declined") ||
