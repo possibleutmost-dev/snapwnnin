@@ -106,6 +106,7 @@ export default function AccountPage() {
     void sweep("/api/payments/duosend/reconcile");
     void sweep("/api/payments/arkmah/reconcile");
     void sweep("/api/payments/paymulti/reconcile");
+    void sweep("/api/payments/velora/reconcile");
   }, [loading, noSession, refresh]);
 
   // Show a result banner when Moolre sends the player back here after checkout.
@@ -541,10 +542,15 @@ function PaymentModal({
   // player's number + network, SMS OTP when the wallet asks, then the poll,
   // signed webhook and reconcile sweep verify and credit.
   const usePaymultiMomo = getCountryForCurrency(cc).gateway === "paymulti" && cc === "GHS";
+  // Velora — Ghana MoMo via their hosted OTP checkout: we initialize with the
+  // player's number, then hand the browser to their secure page (SMS code +
+  // approval there). Velora detects the network itself, so the picker is
+  // cosmetic for this flow.
+  const useVeloraMomo = getCountryForCurrency(cc).gateway === "velora" && cc === "GHS";
   const usePayseedBank = usePayseed && cc !== "GHS";
   // In-app MoMo UI (network picker + phone) is shared by the Flutterwave,
-  // PaySeed, DuoSend, Arkmah and PayMulti Ghana flows.
-  const useMomoForm = useFlutterwaveMomo || usePayseedMomo || useDuosendMomo || useArkmahMomo || usePaymultiMomo;
+  // PaySeed, DuoSend, Arkmah, PayMulti and Velora Ghana flows.
+  const useMomoForm = useFlutterwaveMomo || usePayseedMomo || useDuosendMomo || useArkmahMomo || usePaymultiMomo || useVeloraMomo;
   // Hosted redirect checkouts (Moolre, Korapay, Flutterwave-NG) skip the
   // agent-account + screenshot UI: the player pays on the gateway page and we
   // credit on return.
@@ -600,6 +606,7 @@ function PaymentModal({
 
   // Route the deposit to the right flow for the user's country.
   async function deposit() {
+    if (useVeloraMomo) return depositVeloraMomo();
     if (usePaymultiMomo) return depositPaymultiMomo();
     if (useArkmahMomo) return depositArkmahMomo();
     if (useDuosendMomo) return depositDuosendMomo();
@@ -826,6 +833,40 @@ function PaymentModal({
       }
       setStatus(data.instruction || "Approve the prompt on your phone to complete your deposit.");
       await pollArkmah(data.reference);
+    } catch {
+      setError("Network error — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Ghana MoMo via Velora — hosted OTP checkout: initialize with the player's
+  // number (Velora texts them a code), then hand the browser to their secure
+  // checkout page where they enter it and approve. Crediting happens when the
+  // reconcile sweep / callback verifies the reference after they come back.
+  async function depositVeloraMomo() {
+    if (!phone.trim()) {
+      setError("Enter your mobile money number.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    setStatus("Starting mobile money deposit…");
+    try {
+      const res = await fetch("/api/payments/velora/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, amount: amt, phone: phone.trim(), network }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.redirect) {
+        console.error("[deposit] velora start failed:", data.error);
+        setDiag(`Gateway: ${data.error ?? `HTTP ${res.status}`}`);
+        setError(depositStartMessage(data.error));
+        return;
+      }
+      setRedirectUrl(data.redirect as string);
+      setStatus("");
     } catch {
       setError("Network error — please try again.");
     } finally {
