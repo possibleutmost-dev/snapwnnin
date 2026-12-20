@@ -123,7 +123,15 @@ export async function GET(request: Request) {
 
   // Hide finished custom matches from the public feed — both ones the admin
   // finalised (minute 'FT') and ones whose auto-clock has run past full time.
-  const allCustom = await readCustomMatchesForSport(sport)
+  // A database outage here must not blank the whole board: the API feed below
+  // doesn't need the database, so serve it with zero custom matches instead.
+  let allCustom: Match[]
+  try {
+    allCustom = await readCustomMatchesForSport(sport)
+  } catch (e) {
+    console.error('[matches] custom matches unavailable (feed still returned):', e)
+    allCustom = []
+  }
   const customMatches = hydrateAll(
     allCustom.filter((m) => !isFinished(m)),
     overrides,
